@@ -1,4 +1,6 @@
-export type AddressAutocompleteGooglePlacesPrediction = {
-  description: string;
-  place_id: string;
+export type AddressAutocompleteGooglePlacesPlacePrediction = {
+  placeId?: string;
+  text?: {
+    text?: string;
+  };
 };
