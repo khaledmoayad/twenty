@@ -36,6 +36,7 @@ type UseGraphPieChartWidgetDataResult = {
   colorMode: GraphColorMode;
   showDataLabels: boolean;
   showCenterMetric: boolean;
+  filteredCenterMetric?: string | null;
 };
 
 export const useGraphPieChartWidgetData = ({
@@ -117,6 +118,9 @@ export const useGraphPieChartWidgetData = ({
     showLegend: configuration.displayLegend ?? true,
     showDataLabels: configuration.displayDataLabel ?? false,
     showCenterMetric: configuration.showCenterMetric ?? true,
+    filteredCenterMetric: isDefined(dashboardFilterInput)
+      ? (queryData?.pieChartData?.centerMetricRawValue ?? null)
+      : undefined,
     hasTooManyGroups: queryData?.pieChartData?.hasTooManyGroups ?? false,
     colorMode,
     formattedToRawLookup,

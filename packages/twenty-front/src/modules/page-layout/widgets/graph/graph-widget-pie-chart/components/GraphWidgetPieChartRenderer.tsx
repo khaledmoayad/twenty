@@ -42,6 +42,7 @@ export const GraphWidgetPieChartRenderer = () => {
     showLegend,
     showDataLabels,
     showCenterMetric,
+    filteredCenterMetric,
     formattedToRawLookup,
     colorMode,
   } = useGraphPieChartWidgetData({
@@ -129,6 +130,7 @@ export const GraphWidgetPieChartRenderer = () => {
         }
         showDataLabels={showDataLabels}
         showCenterMetric={showCenterMetric}
+        filteredCenterMetric={filteredCenterMetric}
       />
     </Suspense>
   );
