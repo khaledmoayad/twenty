@@ -3,12 +3,9 @@ import { useLocale, useTranslate } from 'twenty-sdk/front-component';
 import { OverflowingTextWithTooltip } from 'twenty-ui/primitives/typography';
 import { themeCssVariables } from 'twenty-ui/theme';
 
-import { ViewCardCellValue } from 'src/front-components/components/ViewCardCellValue';
-import { ViewCardRecordChip } from 'src/front-components/components/ViewCardRecordChip';
+import { ViewCardTableCellValue } from 'src/front-components/components/ViewCardTableCellValue';
 import { type ViewCardData } from 'src/front-components/types/view-card-data.type';
-import { getFieldDisplayValue } from 'src/front-components/utils/get-field-display-value.util';
 import { getIntlLocale } from 'src/front-components/utils/get-intl-locale.util';
-import { getRecordLabel } from 'src/front-components/utils/get-record-label.util';
 
 type ViewCardTableProps = {
   data: ViewCardData;
@@ -95,28 +92,12 @@ export const ViewCardTable = ({ data }: ViewCardTableProps) => {
               {data.columns.map((column) => (
                 <StyledCell key={column.field.id}>
                   <StyledCellContent>
-                    {column.isLabelIdentifier ? (
-                      <ViewCardRecordChip
-                        variant="plain"
-                        record={{
-                          recordId: record.id,
-                          objectNameSingular: data.objectNameSingular,
-                          label:
-                            getRecordLabel({
-                              record,
-                              labelIdentifierField: column.field,
-                            }) || t('Untitled'),
-                        }}
-                      />
-                    ) : (
-                      <ViewCardCellValue
-                        displayValue={getFieldDisplayValue({
-                          field: column.field,
-                          value: record[column.field.name],
-                          locale,
-                        })}
-                      />
-                    )}
+                    <ViewCardTableCellValue
+                      column={column}
+                      record={record}
+                      objectNameSingular={data.objectNameSingular}
+                      locale={locale}
+                    />
                   </StyledCellContent>
                 </StyledCell>
               ))}

@@ -18,7 +18,7 @@ const StyledOverflowList = styled.span`
   }
 `;
 
-// A cell is too narrow to measure reliably before paint, so it shows one item and counts the rest
+// Counted rather than fitted: a cell is too narrow to measure chips reliably before paint
 export const ViewCardOverflowList = ({ items }: ViewCardOverflowListProps) => (
   <StyledOverflowList>
     {items[0]}
