@@ -1,3 +1,5 @@
+import { isDefined } from 'twenty-sdk/utils';
+
 import { VIEW_CARD_COLUMN_MINIMUM_WIDTH } from 'src/front-components/constants/view-card-column-minimum-width';
 import { type ViewCardColumn } from 'src/front-components/types/view-card-column.type';
 import { type ViewCardField } from 'src/front-components/types/view-card-field.type';
@@ -33,10 +35,9 @@ export const buildViewCardColumns = ({
     isLabelIdentifier: field.id === labelIdentifierFieldMetadataId,
   });
 
-  const labelIdentifierField =
-    labelIdentifierFieldMetadataId === undefined
-      ? undefined
-      : fieldsById.get(labelIdentifierFieldMetadataId);
+  const labelIdentifierField = isDefined(labelIdentifierFieldMetadataId)
+    ? fieldsById.get(labelIdentifierFieldMetadataId)
+    : undefined;
 
   const visibleFields = [...viewFields]
     .filter(
@@ -45,14 +46,10 @@ export const buildViewCardColumns = ({
         viewField.fieldMetadataId !== labelIdentifierFieldMetadataId,
     )
     .sort((first, second) => first.position - second.position)
-    .flatMap((viewField) => {
-      const field = fieldsById.get(viewField.fieldMetadataId);
+    .map((viewField) => fieldsById.get(viewField.fieldMetadataId))
+    .filter(isDefined);
 
-      return field === undefined ? [] : [field];
-    });
-
-  return [
-    ...(labelIdentifierField === undefined ? [] : [labelIdentifierField]),
-    ...visibleFields,
-  ].map(toColumn);
+  return [labelIdentifierField, ...visibleFields]
+    .filter(isDefined)
+    .map(toColumn);
 };

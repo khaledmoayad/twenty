@@ -5,6 +5,7 @@ import {
   isNumber,
   isString,
 } from '@sniptt/guards';
+import { isDefined } from 'twenty-sdk/utils';
 
 import { RATING_VALUES } from 'src/front-components/constants/rating-values';
 import { type FieldDisplayValue } from 'src/front-components/types/field-display-value.type';
@@ -18,8 +19,23 @@ const EMPTY: FieldDisplayValue = { kind: 'empty' };
 const toText = (text: string | undefined): FieldDisplayValue =>
   isNonEmptyString(text) ? { kind: 'text', text } : EMPTY;
 
-const joinNonEmpty = (values: unknown[], separator: string) =>
-  values.filter(isNonEmptyString).join(separator);
+const joinNonEmpty = ({
+  values,
+  separator,
+}: {
+  values: unknown[];
+  separator: string;
+}) => values.filter(isNonEmptyString).join(separator);
+
+const formatLink = (value: Record<string, unknown>): string => {
+  if (isNonEmptyString(value.primaryLinkLabel)) {
+    return value.primaryLinkLabel;
+  }
+
+  return isString(value.primaryLinkUrl)
+    ? value.primaryLinkUrl.replace(/^https?:\/\//, '')
+    : '';
+};
 
 const formatNumber = ({
   value,
@@ -45,38 +61,41 @@ const formatCompositeValue = ({
   value,
   locale,
 }: {
-  field: ViewCardField;
+  field: Pick<ViewCardField, 'type' | 'settings'>;
   value: Record<string, unknown>;
   locale: string | undefined;
 }): FieldDisplayValue => {
   switch (field.type) {
     case 'FULL_NAME':
-      return toText(joinNonEmpty([value.firstName, value.lastName], ' '));
+      return toText(
+        joinNonEmpty({
+          values: [value.firstName, value.lastName],
+          separator: ' ',
+        }),
+      );
     case 'EMAILS':
       return toText(isString(value.primaryEmail) ? value.primaryEmail : '');
     case 'PHONES':
       return isNonEmptyString(value.primaryPhoneNumber)
         ? toText(
-            joinNonEmpty(
-              [value.primaryPhoneCallingCode, value.primaryPhoneNumber],
-              ' ',
-            ),
+            joinNonEmpty({
+              values: [value.primaryPhoneCallingCode, value.primaryPhoneNumber],
+              separator: ' ',
+            }),
           )
         : EMPTY;
     case 'LINKS':
-      return toText(
-        isNonEmptyString(value.primaryLinkLabel)
-          ? value.primaryLinkLabel
-          : isString(value.primaryLinkUrl)
-            ? value.primaryLinkUrl.replace(/^https?:\/\//, '')
-            : '',
-      );
+      return toText(formatLink(value));
     case 'ADDRESS':
       return toText(
-        joinNonEmpty(
-          [value.addressStreet1, value.addressCity, value.addressCountry],
-          ', ',
-        ),
+        joinNonEmpty({
+          values: [
+            value.addressStreet1,
+            value.addressCity,
+            value.addressCountry,
+          ],
+          separator: ', ',
+        }),
       );
     case 'CURRENCY': {
       if (
@@ -110,14 +129,17 @@ const formatCompositeValue = ({
   }
 };
 
-const toRecordChips = (
-  field: ViewCardField,
-  value: unknown,
-): ViewCardRecordChip[] => {
+const toRecordChips = ({
+  field,
+  value,
+}: {
+  field: Pick<ViewCardField, 'relationTarget'>;
+  value: unknown;
+}): ViewCardRecordChip[] => {
   const relationTarget = field.relationTarget;
   const relatedRecords = isArray(value) ? value : [value];
 
-  if (relationTarget === undefined) {
+  if (!isDefined(relationTarget)) {
     return [];
   }
 
@@ -149,7 +171,7 @@ export const getFieldDisplayValue = ({
   value: unknown;
   locale: string | undefined;
 }): FieldDisplayValue => {
-  if (value === null || value === undefined) {
+  if (!isDefined(value)) {
     return EMPTY;
   }
 
@@ -210,18 +232,20 @@ export const getFieldDisplayValue = ({
         : { kind: 'rating', value: rating + 1, maximum: RATING_VALUES.length };
     }
     case 'ARRAY':
-      return isArray(value) ? toText(joinNonEmpty(value, ', ')) : EMPTY;
+      return isArray(value)
+        ? toText(joinNonEmpty({ values: value, separator: ', ' }))
+        : EMPTY;
     case 'FILES':
       return isArray(value)
         ? toText(
-            joinNonEmpty(
-              value.map((file) => toPlainRecord(file)?.label),
-              ', ',
-            ),
+            joinNonEmpty({
+              values: value.map((file) => toPlainRecord(file)?.label),
+              separator: ', ',
+            }),
           )
         : EMPTY;
     case 'RELATION': {
-      const records = toRecordChips(field, value);
+      const records = toRecordChips({ field, value });
 
       return records.length > 0 ? { kind: 'records', records } : EMPTY;
     }
@@ -230,9 +254,9 @@ export const getFieldDisplayValue = ({
     default: {
       const compositeValue = toPlainRecord(value);
 
-      return compositeValue === undefined
-        ? EMPTY
-        : formatCompositeValue({ field, value: compositeValue, locale });
+      return isDefined(compositeValue)
+        ? formatCompositeValue({ field, value: compositeValue, locale })
+        : EMPTY;
     }
   }
 };

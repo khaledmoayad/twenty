@@ -1,4 +1,4 @@
-import { isNonEmptyString, isNumber, isObject, isString } from '@sniptt/guards';
+import { isArray, isNonEmptyString, isNumber, isString } from '@sniptt/guards';
 import { type MetadataApiClient } from 'twenty-client-sdk/metadata';
 import { type RestApiClient } from 'twenty-client-sdk/rest';
 import { isDefined } from 'twenty-sdk/utils';
@@ -17,24 +17,32 @@ type FindManyRestResponse = {
   totalCount?: number;
 };
 
-const toFieldOptions = (options: unknown): ViewCardFieldOption[] =>
-  Array.isArray(options)
-    ? options.flatMap((option) =>
-        isObject(option) &&
-        isNonEmptyString(option.value) &&
-        isNonEmptyString(option.label)
-          ? [
-              {
-                value: option.value,
-                label: option.label,
-                color: parseThemeColor(
-                  isString(option.color) ? option.color : undefined,
-                ),
-              },
-            ]
-          : [],
-      )
-    : [];
+const toFieldOptions = (options: unknown): ViewCardFieldOption[] => {
+  if (!isArray(options)) {
+    return [];
+  }
+
+  return options.flatMap((option) => {
+    const plainOption = toPlainRecord(option);
+
+    if (
+      !isNonEmptyString(plainOption?.value) ||
+      !isNonEmptyString(plainOption.label)
+    ) {
+      return [];
+    }
+
+    return [
+      {
+        value: plainOption.value,
+        label: plainOption.label,
+        color: parseThemeColor(
+          isString(plainOption.color) ? plainOption.color : undefined,
+        ),
+      },
+    ];
+  });
+};
 
 const toRelationTarget = (targetObjectMetadata: {
   nameSingular: string;
@@ -106,6 +114,11 @@ export const fetchViewCardData = async ({
     `/rest/${object.namePlural}`,
     { query: { view_id: viewId, limit, depth: 1 } },
   );
+  const records = response.data?.[object.namePlural];
+
+  if (!isArray(records) || !isNumber(response.totalCount)) {
+    throw new Error(`Unexpected response from /rest/${object.namePlural}`);
+  }
 
   const fields: ViewCardField[] = object.fieldsList.map((field) => ({
     id: field.id,
@@ -131,7 +144,7 @@ export const fetchViewCardData = async ({
       labelIdentifierFieldMetadataId:
         object.labelIdentifierFieldMetadataId ?? undefined,
     }),
-    records: response.data?.[object.namePlural] ?? [],
-    totalCount: isNumber(response.totalCount) ? response.totalCount : 0,
+    records,
+    totalCount: response.totalCount,
   };
 };

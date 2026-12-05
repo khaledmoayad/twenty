@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { MetadataApiClient } from 'twenty-client-sdk/metadata';
 import { RestApiClient } from 'twenty-client-sdk/rest';
+import { isDefined } from 'twenty-sdk/utils';
 
 import { VIEW_CARD_RECORD_LIMIT } from 'src/front-components/constants/view-card-record-limit';
 import { type ViewCardData } from 'src/front-components/types/view-card-data.type';
@@ -17,7 +18,7 @@ export const useViewCardData = (
   const [state, setState] = useState<ViewCardDataState>({ status: 'loading' });
 
   useEffect(() => {
-    if (viewId === undefined) {
+    if (!isDefined(viewId)) {
       setState({ status: 'unavailable' });
 
       return;
@@ -36,13 +37,15 @@ export const useViewCardData = (
       .then((data) => {
         if (!isCancelled) {
           setState(
-            data === undefined
-              ? { status: 'unavailable' }
-              : { status: 'loaded', data },
+            isDefined(data)
+              ? { status: 'loaded', data }
+              : { status: 'unavailable' },
           );
         }
       })
-      .catch(() => {
+      .catch((error: unknown) => {
+        console.error('Could not load the view card', error);
+
         if (!isCancelled) {
           setState({ status: 'unavailable' });
         }

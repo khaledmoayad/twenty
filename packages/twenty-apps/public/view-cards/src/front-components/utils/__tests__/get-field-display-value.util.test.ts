@@ -14,30 +14,46 @@ const buildField = (overrides: Partial<ViewCardField>): ViewCardField => ({
   ...overrides,
 });
 
-const display = (field: Partial<ViewCardField>, value: unknown) =>
+const display = ({
+  field,
+  value,
+}: {
+  field: Partial<ViewCardField>;
+  value: unknown;
+}) =>
   getFieldDisplayValue({ field: buildField(field), value, locale: 'en-US' });
 
 describe('getFieldDisplayValue', () => {
   it('shows nothing for missing and blank values', () => {
-    expect(display({ type: 'TEXT' }, null)).toEqual({ kind: 'empty' });
-    expect(display({ type: 'TEXT' }, '')).toEqual({ kind: 'empty' });
+    expect(display({ field: { type: 'TEXT' }, value: null })).toEqual({
+      kind: 'empty',
+    });
+    expect(display({ field: { type: 'TEXT' }, value: '' })).toEqual({
+      kind: 'empty',
+    });
     expect(
-      display({ type: 'FULL_NAME' }, { firstName: '', lastName: '' }),
+      display({
+        field: { type: 'FULL_NAME' },
+        value: { firstName: '', lastName: '' },
+      }),
     ).toEqual({ kind: 'empty' });
   });
 
   it('formats numbers with their field settings', () => {
-    expect(display({ type: 'NUMBER' }, 1234.5)).toEqual({
+    expect(display({ field: { type: 'NUMBER' }, value: 1234.5 })).toEqual({
       kind: 'text',
       text: '1,234.5',
     });
     expect(
-      display(
-        { type: 'NUMBER', settings: { type: 'percentage', decimals: 0 } },
-        0.42,
-      ),
+      display({
+        field: {
+          type: 'NUMBER',
+          settings: { type: 'percentage', decimals: 0 },
+        },
+        value: 0.42,
+      }),
     ).toEqual({ kind: 'text', text: '42%' });
-    expect(display({ type: 'NUMERIC' }, '12')).toEqual({
+    expect(display({ field: { type: 'NUMERIC' }, value: '12' })).toEqual({
       kind: 'text',
       text: '12',
     });
@@ -46,21 +62,29 @@ describe('getFieldDisplayValue', () => {
   it('shows currency amounts compact unless the field asks for the full amount', () => {
     const amount = { amountMicros: 1_500_000_000, currencyCode: 'USD' };
 
-    expect(display({ type: 'CURRENCY' }, amount)).toEqual({
+    expect(display({ field: { type: 'CURRENCY' }, value: amount })).toEqual({
       kind: 'text',
       text: '$1.5K',
     });
     expect(
-      display({ type: 'CURRENCY', settings: { format: 'full' } }, amount),
+      display({
+        field: { type: 'CURRENCY', settings: { format: 'full' } },
+        value: amount,
+      }),
     ).toEqual({ kind: 'text', text: '$1,500.00' });
   });
 
   it('shows dates without their time, and a date as stored', () => {
-    expect(display({ type: 'DATE' }, '2026-03-01')).toEqual({
+    expect(display({ field: { type: 'DATE' }, value: '2026-03-01' })).toEqual({
       kind: 'text',
       text: 'Mar 1, 2026',
     });
-    expect(display({ type: 'DATE_TIME' }, '2026-03-01T12:00:00.000Z')).toEqual({
+    expect(
+      display({
+        field: { type: 'DATE_TIME' },
+        value: '2026-03-01T12:00:00.000Z',
+      }),
+    ).toEqual({
       kind: 'text',
       text: 'Mar 1, 2026',
     });
@@ -72,26 +96,33 @@ describe('getFieldDisplayValue', () => {
       { value: 'HIGH', label: 'High', color: 'red' as const },
     ];
 
-    expect(display({ type: 'SELECT', options }, 'HIGH')).toEqual({
+    expect(
+      display({ field: { type: 'SELECT', options }, value: 'HIGH' }),
+    ).toEqual({
       kind: 'tags',
       tags: [{ label: 'High', color: 'red' }],
     });
-    expect(display({ type: 'MULTI_SELECT', options }, ['HIGH', 'LOW'])).toEqual(
-      {
-        kind: 'tags',
-        tags: [
-          { label: 'Low', color: 'green' },
-          { label: 'High', color: 'red' },
-        ],
-      },
-    );
-    expect(display({ type: 'SELECT', options }, 'UNKNOWN')).toEqual({
+    expect(
+      display({
+        field: { type: 'MULTI_SELECT', options },
+        value: ['HIGH', 'LOW'],
+      }),
+    ).toEqual({
+      kind: 'tags',
+      tags: [
+        { label: 'Low', color: 'green' },
+        { label: 'High', color: 'red' },
+      ],
+    });
+    expect(
+      display({ field: { type: 'SELECT', options }, value: 'UNKNOWN' }),
+    ).toEqual({
       kind: 'empty',
     });
   });
 
   it('shows a rating out of five', () => {
-    expect(display({ type: 'RATING' }, 'RATING_3')).toEqual({
+    expect(display({ field: { type: 'RATING' }, value: 'RATING_3' })).toEqual({
       kind: 'rating',
       value: 3,
       maximum: 5,
@@ -100,22 +131,29 @@ describe('getFieldDisplayValue', () => {
 
   it('shows composite values by their meaningful parts', () => {
     expect(
-      display(
-        { type: 'LINKS' },
-        { primaryLinkUrl: 'https://twenty.com', primaryLinkLabel: '' },
-      ),
+      display({
+        field: { type: 'LINKS' },
+        value: { primaryLinkUrl: 'https://twenty.com', primaryLinkLabel: '' },
+      }),
     ).toEqual({ kind: 'text', text: 'twenty.com' });
     expect(
-      display(
-        { type: 'ADDRESS' },
-        { addressStreet1: '', addressCity: 'Paris', addressCountry: 'France' },
-      ),
+      display({
+        field: { type: 'ADDRESS' },
+        value: {
+          addressStreet1: '',
+          addressCity: 'Paris',
+          addressCountry: 'France',
+        },
+      }),
     ).toEqual({ kind: 'text', text: 'Paris, France' });
     expect(
-      display(
-        { type: 'PHONES' },
-        { primaryPhoneNumber: '612345678', primaryPhoneCallingCode: '+33' },
-      ),
+      display({
+        field: { type: 'PHONES' },
+        value: {
+          primaryPhoneNumber: '612345678',
+          primaryPhoneCallingCode: '+33',
+        },
+      }),
     ).toEqual({ kind: 'text', text: '+33 612345678' });
   });
 
@@ -126,10 +164,13 @@ describe('getFieldDisplayValue', () => {
     };
 
     expect(
-      display(
-        { type: 'RELATION', relationTarget },
-        { id: 'person-id', name: { firstName: 'Ada', lastName: 'Lovelace' } },
-      ),
+      display({
+        field: { type: 'RELATION', relationTarget },
+        value: {
+          id: 'person-id',
+          name: { firstName: 'Ada', lastName: 'Lovelace' },
+        },
+      }),
     ).toEqual({
       kind: 'records',
       records: [
@@ -140,7 +181,9 @@ describe('getFieldDisplayValue', () => {
         },
       ],
     });
-    expect(display({ type: 'RELATION', relationTarget }, [])).toEqual({
+    expect(
+      display({ field: { type: 'RELATION', relationTarget }, value: [] }),
+    ).toEqual({
       kind: 'empty',
     });
   });
