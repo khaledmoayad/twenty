@@ -189,7 +189,12 @@ export class McpAppService {
     return frontComponent;
   }
 
-  private getToolCaller(toolContext: ToolContext): FrontComponentCaller {
+  private getToolCaller(
+    toolContext: Pick<
+      ToolContext,
+      'workspaceId' | 'application' | 'authContext'
+    >,
+  ): FrontComponentCaller {
     return {
       workspaceId: toolContext.workspaceId,
       callingApplication: toolContext.application,
