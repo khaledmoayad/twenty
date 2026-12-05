@@ -10,7 +10,6 @@ export class FrontComponentApplicationVariablesService {
     private readonly userApplicationVariableValueService: UserApplicationVariableValueService,
   ) {}
 
-  // A user's own value overrides the workspace one
   async getPublicApplicationVariables({
     workspaceId,
     applicationId,
