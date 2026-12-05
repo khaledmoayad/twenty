@@ -17,11 +17,13 @@ export const canOpenFrontComponentMcpAppSession = (
 
   const authPrincipalVariant = classifyWorkspaceAuthContext(authContext);
 
+  // The session token carries the member's access alone, which would widen a client's own role
   return (
     isDefined(authPrincipalVariant) &&
     isAuthPrincipalVariantAccepted({
       authPrincipalGuardConfig: FRONT_COMPONENT_MCP_APP_SESSION_AUTH_PRINCIPALS,
       authPrincipalVariant,
-    })
+    }) &&
+    !isDefined(authContext.application?.requestedRoleId)
   );
 };
