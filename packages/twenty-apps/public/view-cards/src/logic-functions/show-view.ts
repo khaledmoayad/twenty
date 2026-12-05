@@ -6,7 +6,7 @@ import {
 } from 'src/constants/universal-identifiers';
 import { type ShowViewInput } from 'src/logic-functions/types/show-view-input.type';
 
-// The card loads the view with the reader's access, which this function does not have
+// The card loads the rows itself, as the member reading it, so the tool only passes the view on
 export const showViewHandler = async (
   input: ShowViewInput,
 ): Promise<ShowViewInput> => input;
