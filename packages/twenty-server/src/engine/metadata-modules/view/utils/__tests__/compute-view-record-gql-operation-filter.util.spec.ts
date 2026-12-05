@@ -8,6 +8,7 @@ import { createEmptyFlatEntityMaps } from 'src/engine/metadata-modules/flat-enti
 import { addFlatEntityToFlatEntityMapsOrThrow } from 'src/engine/metadata-modules/flat-entity/utils/add-flat-entity-to-flat-entity-maps-or-throw.util';
 import { getFlatFieldMetadataMock } from 'src/engine/metadata-modules/flat-field-metadata/__mocks__/get-flat-field-metadata.mock';
 import { getFlatObjectMetadataMock } from 'src/engine/metadata-modules/flat-object-metadata/__mocks__/get-flat-object-metadata.mock';
+import { type ViewFilterGroupDTO } from 'src/engine/metadata-modules/view-filter-group/dtos/view-filter-group.dto';
 import { type ViewFilterDTO } from 'src/engine/metadata-modules/view-filter/dtos/view-filter.dto';
 import { computeViewRecordGqlOperationFilter } from 'src/engine/metadata-modules/view/utils/compute-view-record-gql-operation-filter.util';
 
@@ -37,13 +38,15 @@ const flatFieldMetadataMaps = addFlatEntityToFlatEntityMapsOrThrow({
   flatEntityMaps: createEmptyFlatEntityMaps(),
 });
 
-const viewFilter = ({ id, value }: Pick<ViewFilterDTO, 'id' | 'value'>) => ({
-  id,
-  value,
-  fieldMetadataId: JOB_TITLE.id,
-  operand: ViewFilterOperand.CONTAINS,
-  viewFilterGroupId: GROUP_ID,
-});
+const viewFilter = (
+  overrides: Pick<ViewFilterDTO, 'id' | 'value'> & Partial<ViewFilterDTO>,
+) =>
+  ({
+    fieldMetadataId: JOB_TITLE.id,
+    operand: ViewFilterOperand.CONTAINS,
+    viewFilterGroupId: GROUP_ID,
+    ...overrides,
+  }) as ViewFilterDTO;
 
 const compute = (logicalOperator: ViewFilterGroupLogicalOperator) =>
   computeViewRecordGqlOperationFilter({
@@ -51,7 +54,7 @@ const compute = (logicalOperator: ViewFilterGroupLogicalOperator) =>
       viewFilter({ id: 'ceo', value: 'CEO' }),
       viewFilter({ id: 'cto', value: 'CTO' }),
     ],
-    viewFilterGroups: [{ id: GROUP_ID, logicalOperator }],
+    viewFilterGroups: [{ id: GROUP_ID, logicalOperator } as ViewFilterGroupDTO],
     presetFilter: null,
     flatFieldMetadataMaps,
     flatObjectMetadataMaps,
