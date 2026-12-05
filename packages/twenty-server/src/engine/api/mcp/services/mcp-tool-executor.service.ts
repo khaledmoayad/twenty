@@ -101,16 +101,16 @@ export class McpToolExecutorService {
           : undefined;
 
       // A result only the view reads can carry credentials, which stay out of what the model may see
+      const isHiddenFromModel =
+        resultDelivery === 'view' && succeeded && isDefined(structuredContent);
+
       return {
         content: [
           {
             type: 'text',
-            text:
-              resultDelivery === 'view' &&
-              succeeded &&
-              isDefined(structuredContent)
-                ? VIEW_ONLY_TOOL_RESULT_TEXT
-                : JSON.stringify(result),
+            text: isHiddenFromModel
+              ? VIEW_ONLY_TOOL_RESULT_TEXT
+              : JSON.stringify(result),
           },
         ],
         ...(isDefined(structuredContent) ? { structuredContent } : {}),
