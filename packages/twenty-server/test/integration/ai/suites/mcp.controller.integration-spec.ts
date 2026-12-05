@@ -295,6 +295,7 @@ describe('MCP Controller (integration)', () => {
 
       expect(response.body.result.isError).toBe(true);
       expect(response.body.result.structuredContent).toBeUndefined();
+      expect(response.body.result._meta).toBeUndefined();
     });
   });
 
