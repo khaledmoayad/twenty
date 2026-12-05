@@ -8,6 +8,7 @@ import {
 } from '@modelcontextprotocol/server';
 import { isString } from '@sniptt/guards';
 import { asSchema, type ToolExecuteFunction } from 'ai';
+import { MCP_APP_VIEW_ONLY_RESULT_META_KEY } from 'twenty-shared/application';
 import { isDefined, isPlainObject } from 'twenty-shared/utils';
 
 import { TOOL_EXECUTION_DURATION_MS_BUCKET_BOUNDARIES } from 'src/engine/core-modules/metrics/constants/tool-execution-duration-ms-bucket-boundaries.constant';
@@ -95,25 +96,29 @@ export class McpToolExecutorService {
         bucketBoundaries: TOOL_OUTPUT_TOKENS_BUCKET_BOUNDARIES,
       });
 
-      const structuredContent =
+      const viewContent =
         resultDelivery !== 'model' && isPlainObject(result)
           ? result
           : undefined;
 
       // A result only the view reads can carry credentials, which stay out of what the model may see
-      const isHiddenFromModel =
-        resultDelivery === 'view' && succeeded && isDefined(structuredContent);
+      const isViewOnly =
+        resultDelivery === 'view' && succeeded && isDefined(viewContent);
 
       return {
         content: [
           {
             type: 'text',
-            text: isHiddenFromModel
+            text: isViewOnly
               ? VIEW_ONLY_TOOL_RESULT_TEXT
               : JSON.stringify(result),
           },
         ],
-        ...(isDefined(structuredContent) ? { structuredContent } : {}),
+        ...(isViewOnly
+          ? { _meta: { [MCP_APP_VIEW_ONLY_RESULT_META_KEY]: viewContent } }
+          : isDefined(viewContent)
+            ? { structuredContent: viewContent }
+            : {}),
         isError: !succeeded,
       };
     } catch (executionError) {
