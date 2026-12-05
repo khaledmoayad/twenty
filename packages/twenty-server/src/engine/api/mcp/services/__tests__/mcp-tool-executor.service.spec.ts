@@ -1,6 +1,7 @@
 import { Test } from '@nestjs/testing';
 
 import { jsonSchema, tool } from 'ai';
+import { MCP_APP_VIEW_ONLY_RESULT_META_KEY } from 'twenty-shared/application';
 
 import { McpToolExecutorService } from 'src/engine/api/mcp/services/mcp-tool-executor.service';
 import { type McpToolResultDelivery } from 'src/engine/api/mcp/types/mcp-tool-result-delivery.type';
@@ -61,14 +62,17 @@ describe('McpToolExecutorService.handleToolCall', () => {
     expect(callResult.structuredContent).toEqual({ rows: 3 });
   });
 
-  it('should keep a result only the view reads out of the text content', async () => {
+  it('should keep a result only the view reads out of the text and structured content', async () => {
     const callResult = await callTool({
       result: { token: 'secret-token' },
       resultDelivery: 'view',
     });
 
     expect(JSON.stringify(callResult.content)).not.toContain('secret-token');
-    expect(callResult.structuredContent).toEqual({ token: 'secret-token' });
+    expect(callResult.structuredContent).toBeUndefined();
+    expect(callResult._meta).toEqual({
+      [MCP_APP_VIEW_ONLY_RESULT_META_KEY]: { token: 'secret-token' },
+    });
   });
 
   it('should still describe a failure in the text content', async () => {
