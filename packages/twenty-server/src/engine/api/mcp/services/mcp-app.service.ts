@@ -28,6 +28,7 @@ import { type FrontComponentDTO } from 'src/engine/metadata-modules/front-compon
 import { FrontComponentService } from 'src/engine/metadata-modules/front-component/front-component.service';
 import { FRONT_COMPONENT_MCP_APP_RESOURCE_URI_TEMPLATE } from 'src/engine/metadata-modules/front-component/mcp-app/constants/front-component-mcp-app-resource-uri-template.constant';
 import { FrontComponentMcpAppService } from 'src/engine/metadata-modules/front-component/mcp-app/services/front-component-mcp-app.service';
+import { buildFrontComponentMcpAppResourceUri } from 'src/engine/metadata-modules/front-component/mcp-app/utils/build-front-component-mcp-app-resource-uri.util';
 import { parseFrontComponentMcpAppResourceUri } from 'src/engine/metadata-modules/front-component/mcp-app/utils/parse-front-component-mcp-app-resource-uri.util';
 
 type FrontComponentCaller = {
@@ -115,9 +116,7 @@ export class McpAppService {
       return undefined;
     }
 
-    const resourceUri = await this.frontComponentMcpAppService.buildResourceUri(
-      { workspaceId: toolContext.workspaceId, frontComponent },
-    );
+    const resourceUri = buildFrontComponentMcpAppResourceUri(frontComponent.id);
 
     return {
       ui: { resourceUri },

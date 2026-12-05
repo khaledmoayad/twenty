@@ -10,7 +10,7 @@ import { FrontComponentService } from 'src/engine/metadata-modules/front-compone
 import { FrontComponentMcpAppService } from 'src/engine/metadata-modules/front-component/mcp-app/services/front-component-mcp-app.service';
 
 const FRONT_COMPONENT_ID = '20202020-0000-4000-8000-000000000001';
-const RESOURCE_URI = `ui://front-components/${FRONT_COMPONENT_ID}/checksum`;
+const RESOURCE_URI = `ui://front-components/${FRONT_COMPONENT_ID}`;
 const workspace = { id: 'workspace-id' };
 
 const memberAuthContext = {
@@ -63,10 +63,7 @@ describe('McpAppService', () => {
         { provide: FrontComponentService, useValue: { findById } },
         {
           provide: FrontComponentMcpAppService,
-          useValue: {
-            buildResourceUri: jest.fn().mockResolvedValue(RESOURCE_URI),
-            createSession,
-          },
+          useValue: { createSession },
         },
       ],
     }).compile();
