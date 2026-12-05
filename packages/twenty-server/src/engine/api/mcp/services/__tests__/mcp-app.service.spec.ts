@@ -127,6 +127,7 @@ describe('McpAppService', () => {
         { toolCallId: '1', messages: [], context: undefined },
       );
 
+      expect(createSession).toHaveBeenCalledTimes(1);
       expect(createSession).toHaveBeenCalledWith({
         workspaceId: workspace.id,
         frontComponent: buildFrontComponent(),
