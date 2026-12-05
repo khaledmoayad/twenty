@@ -7,6 +7,9 @@ import {
 import { FileFolder } from 'twenty-shared/types';
 import { isDefined } from 'twenty-shared/utils';
 
+import { InjectCacheStorage } from 'src/engine/core-modules/cache-storage/decorators/cache-storage.decorator';
+import { CacheStorageService } from 'src/engine/core-modules/cache-storage/services/cache-storage.service';
+import { CacheStorageNamespace } from 'src/engine/core-modules/cache-storage/types/cache-storage-namespace.enum';
 import { ApplicationService } from 'src/engine/core-modules/application/application.service';
 import { type FlatApplication } from 'src/engine/core-modules/application/types/flat-application.type';
 import { ApplicationTokenService } from 'src/engine/core-modules/auth/token/services/application-token.service';
@@ -19,20 +22,16 @@ import { TwentyConfigService } from 'src/engine/core-modules/twenty-config/twent
 import { type FlatWorkspace } from 'src/engine/core-modules/workspace/types/flat-workspace.type';
 import { type FrontComponentDTO } from 'src/engine/metadata-modules/front-component/dtos/front-component.dto';
 import { FrontComponentApplicationVariablesService } from 'src/engine/metadata-modules/front-component/services/front-component-application-variables.service';
-import FRONT_COMPONENT_MCP_APP_RUNTIME from 'src/engine/metadata-modules/front-component/mcp-app/constants/generated/front-component-mcp-app-runtime.json';
 import { type FrontComponentMcpAppDocument } from 'src/engine/metadata-modules/front-component/mcp-app/types/front-component-mcp-app-document.type';
+import { type FrontComponentMcpAppRuntime } from 'src/engine/metadata-modules/front-component/mcp-app/types/front-component-mcp-app-runtime.type';
 import { buildFrontComponentMcpAppHtml } from 'src/engine/metadata-modules/front-component/mcp-app/utils/build-front-component-mcp-app-html.util';
 import { buildFrontComponentMcpAppResourceUri } from 'src/engine/metadata-modules/front-component/mcp-app/utils/build-front-component-mcp-app-resource-uri.util';
-import { computeFrontComponentMcpAppDocumentChecksum } from 'src/engine/metadata-modules/front-component/mcp-app/utils/compute-front-component-mcp-app-document-checksum.util';
+import { computeFrontComponentMcpAppScriptChecksum } from 'src/engine/metadata-modules/front-component/mcp-app/utils/compute-front-component-mcp-app-script-checksum.util';
+import { getFrontComponentMcpAppRuntime } from 'src/engine/metadata-modules/front-component/mcp-app/utils/get-front-component-mcp-app-runtime.util';
 import { linkFrontComponentMcpAppScript } from 'src/engine/metadata-modules/front-component/mcp-app/utils/link-front-component-mcp-app-script.util';
-import {
-  FrontComponentException,
-  FrontComponentExceptionCode,
-} from 'src/engine/metadata-modules/front-component/front-component.exception';
-import { PromiseMemoizer } from 'src/engine/twenty-orm/storage/promise-memoizer.storage';
 import { streamToBuffer } from 'src/utils/stream-to-buffer';
 
-const LINKED_SCRIPT_CACHE_TTL_MS = 10 * 60_000;
+const LINKED_SCRIPT_CACHE_TTL_MS = 24 * 60 * 60_000;
 
 type FrontComponentMcpAppFrontComponent = Pick<
   FrontComponentDTO,
@@ -44,13 +43,18 @@ type FrontComponentMcpAppFrontComponent = Pick<
   | 'usesSdkClient'
 >;
 
+type FrontComponentMcpAppScriptInputs = {
+  workspaceId: string;
+  frontComponent: FrontComponentMcpAppFrontComponent;
+  application: FlatApplication;
+  runtime: FrontComponentMcpAppRuntime;
+};
+
 @Injectable()
 export class FrontComponentMcpAppService {
-  private readonly linkedScriptMemoizer = new PromiseMemoizer<string>(
-    LINKED_SCRIPT_CACHE_TTL_MS,
-  );
-
   constructor(
+    @InjectCacheStorage(CacheStorageNamespace.EngineFrontComponentMcpApp)
+    private readonly cacheStorage: CacheStorageService,
     private readonly applicationService: ApplicationService,
     private readonly fileStorageService: FileStorageService,
     private readonly sdkClientArchiveService: SdkClientArchiveService,
@@ -60,24 +64,6 @@ export class FrontComponentMcpAppService {
     private readonly frontComponentApplicationVariablesService: FrontComponentApplicationVariablesService,
   ) {}
 
-  async buildResourceUri({
-    workspaceId,
-    frontComponent,
-  }: {
-    workspaceId: string;
-    frontComponent: FrontComponentMcpAppFrontComponent;
-  }): Promise<string> {
-    const { documentChecksum } = await this.resolveDocumentInputs({
-      workspaceId,
-      frontComponent,
-    });
-
-    return buildFrontComponentMcpAppResourceUri({
-      frontComponentId: frontComponent.id,
-      documentChecksum,
-    });
-  }
-
   async buildDocument({
     workspace,
     frontComponent,
@@ -85,42 +71,31 @@ export class FrontComponentMcpAppService {
     workspace: FlatWorkspace;
     frontComponent: FrontComponentMcpAppFrontComponent;
   }): Promise<FrontComponentMcpAppDocument> {
-    const { application, documentChecksum } = await this.resolveDocumentInputs({
-      workspaceId: workspace.id,
-      frontComponent,
-    });
+    const { application, runtime, scriptChecksum } =
+      await this.resolveDocumentInputs({
+        workspaceId: workspace.id,
+        frontComponent,
+      });
 
     const [script, functionsBaseUrl] = await Promise.all([
-      this.linkedScriptMemoizer.memoizePromiseAndExecute(
-        `${workspace.id}-${frontComponent.id}-${documentChecksum}`,
-        () =>
-          this.linkScript({
-            workspaceId: workspace.id,
-            frontComponent,
-            application,
-          }),
-      ),
+      this.getLinkedScript({
+        workspaceId: workspace.id,
+        frontComponent,
+        application,
+        runtime,
+        scriptChecksum,
+      }),
       this.workspaceDomainsService.buildApplicationFunctionsBaseUrl({
         workspace,
         flatApplication: application,
       }),
     ]);
 
-    if (!isDefined(script)) {
-      throw new FrontComponentException(
-        `Front component "${frontComponent.id}" could not be linked`,
-        FrontComponentExceptionCode.FRONT_COMPONENT_NOT_READY,
-      );
-    }
-
     const apiUrl = this.twentyConfigService.get('SERVER_URL');
     const apiOrigin = new URL(apiUrl).origin;
 
     return {
-      uri: buildFrontComponentMcpAppResourceUri({
-        frontComponentId: frontComponent.id,
-        documentChecksum,
-      }),
+      uri: buildFrontComponentMcpAppResourceUri(frontComponent.id),
       html: buildFrontComponentMcpAppHtml({
         title: frontComponent.name,
         bootConfig: {
@@ -131,7 +106,7 @@ export class FrontComponentMcpAppService {
             .buildWorkspaceURL({ workspace })
             .toString(),
         },
-        stylesheet: FRONT_COMPONENT_MCP_APP_RUNTIME.stylesheet,
+        stylesheet: runtime.stylesheet,
         script,
       }),
       connectDomains: isDefined(functionsBaseUrl)
@@ -181,12 +156,18 @@ export class FrontComponentMcpAppService {
   }: {
     workspaceId: string;
     frontComponent: FrontComponentMcpAppFrontComponent;
-  }): Promise<{ application: FlatApplication; documentChecksum: string }> {
-    const application =
-      await this.applicationService.findInstalledFlatApplicationOrThrow({
+  }): Promise<{
+    application: FlatApplication;
+    runtime: FrontComponentMcpAppRuntime;
+    scriptChecksum: string;
+  }> {
+    const [application, runtime] = await Promise.all([
+      this.applicationService.findInstalledFlatApplicationOrThrow({
         applicationId: frontComponent.applicationId,
         workspaceId,
-      });
+      }),
+      getFrontComponentMcpAppRuntime(),
+    ]);
 
     const sdkClientChecksums = frontComponent.usesSdkClient
       ? {
@@ -199,7 +180,9 @@ export class FrontComponentMcpAppService {
 
     return {
       application,
-      documentChecksum: computeFrontComponentMcpAppDocumentChecksum({
+      runtime,
+      scriptChecksum: computeFrontComponentMcpAppScriptChecksum({
+        runtimeChecksum: runtime.checksum,
         builtComponentChecksum: frontComponent.builtComponentChecksum,
         sharedDependenciesChecksum:
           application.frontComponentSharedDependenciesChecksum,
@@ -208,15 +191,33 @@ export class FrontComponentMcpAppService {
     };
   }
 
+  // Linking bundles a megabyte of runtime, so each document is linked once for every pod
+  private async getLinkedScript({
+    scriptChecksum,
+    ...scriptInputs
+  }: FrontComponentMcpAppScriptInputs & {
+    scriptChecksum: string;
+  }): Promise<string> {
+    const cacheKey = `${scriptInputs.workspaceId}:${scriptInputs.frontComponent.id}:${scriptChecksum}`;
+    const cachedScript = await this.cacheStorage.get<string>(cacheKey);
+
+    if (isDefined(cachedScript)) {
+      return cachedScript;
+    }
+
+    const script = await this.linkScript(scriptInputs);
+
+    await this.cacheStorage.set(cacheKey, script, LINKED_SCRIPT_CACHE_TTL_MS);
+
+    return script;
+  }
+
   private async linkScript({
     workspaceId,
     frontComponent,
     application,
-  }: {
-    workspaceId: string;
-    frontComponent: FrontComponentMcpAppFrontComponent;
-    application: FlatApplication;
-  }): Promise<string> {
+    runtime,
+  }: FrontComponentMcpAppScriptInputs): Promise<string> {
     const [frontComponentSource, sdkClient] = await Promise.all([
       this.readBuiltFile({
         workspaceId,
@@ -244,6 +245,7 @@ export class FrontComponentMcpAppService {
         : null;
 
     return linkFrontComponentMcpAppScript({
+      runtime: runtime.source,
       frontComponent: frontComponentSource,
       sharedDependencies,
       sdkClient,

@@ -24,7 +24,10 @@ import {
   McpException,
   McpExceptionCode,
 } from 'src/engine/api/mcp/exceptions/mcp.exception';
+import { type McpToolResultDelivery } from 'src/engine/api/mcp/types/mcp-tool-result-delivery.type';
 import { type McpToolSet } from 'src/engine/api/mcp/types/mcp-tool-set.type';
+
+const VIEW_ONLY_TOOL_RESULT_TEXT = 'Result delivered to the view';
 
 @Injectable()
 export class McpToolExecutorService {
@@ -34,14 +37,13 @@ export class McpToolExecutorService {
     toolSet,
     toolName,
     toolArguments,
-    includeStructuredContent = false,
+    resultDelivery = 'model',
     notifyToolCallStarted,
   }: {
     toolSet: McpToolSet;
     toolName: string;
     toolArguments: Record<string, unknown> | undefined;
-    // MCP App views read the result from structuredContent; other tools skip the duplicate payload
-    includeStructuredContent?: boolean;
+    resultDelivery?: McpToolResultDelivery;
     notifyToolCallStarted?: () => Promise<void>;
   }): Promise<CallToolResult> {
     const tool = toolSet[toolName];
@@ -93,11 +95,25 @@ export class McpToolExecutorService {
         bucketBoundaries: TOOL_OUTPUT_TOKENS_BUCKET_BOUNDARIES,
       });
 
+      const structuredContent =
+        resultDelivery !== 'model' && isPlainObject(result)
+          ? result
+          : undefined;
+
+      // A result only the view reads can carry credentials, which stay out of what the model may see
       return {
-        content: [{ type: 'text', text: JSON.stringify(result) }],
-        ...(includeStructuredContent && isPlainObject(result)
-          ? { structuredContent: result }
-          : {}),
+        content: [
+          {
+            type: 'text',
+            text:
+              resultDelivery === 'view' &&
+              succeeded &&
+              isDefined(structuredContent)
+                ? VIEW_ONLY_TOOL_RESULT_TEXT
+                : JSON.stringify(result),
+          },
+        ],
+        ...(isDefined(structuredContent) ? { structuredContent } : {}),
         isError: !succeeded,
       };
     } catch (executionError) {
